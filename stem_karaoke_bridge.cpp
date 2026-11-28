@@ -115,7 +115,7 @@ void run_bridge() noexcept {
     }
 }
 
-class stem_karaoke_bridge_lifecycle final : public initquit {
+class stem_karaoke_bridge_lifecycle : public initquit {
 public:
     void on_init() override {
         g_shutdown.store(false, std::memory_order_release);
