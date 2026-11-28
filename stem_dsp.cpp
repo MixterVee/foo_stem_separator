@@ -2851,6 +2851,10 @@ public:
             return false;
         }
 
+        // A single relaxed atomic timestamp lets Melisma tell whether
+        // Stem Separator is truly in Foobar's active DSP chain. Zero I/O.
+        stemkaraoke::mark_dsp_active();
+
         const unsigned channels =
             chunk->get_channels();
 
