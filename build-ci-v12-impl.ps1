@@ -143,7 +143,13 @@ try {
 
     $xml.Save($projectPath)
 
-    $forced = '/I"' + $SdkRoot + '" /I"' + $AtlInclude + '" /I"' + $WtlInclude + '"'
+    # SDK headers use both <foobar2000/SDK/...> and <SDK/...> paths.
+    # CL is explicit because the generated sample project may lose its include metadata.
+    $sdkInclude = Join-Path $SdkRoot "foobar2000"
+    if (!(Test-Path (Join-Path $sdkInclude "SDK/foobar2000-all.h"))) {
+        throw "Foobar SDK include directory is incomplete: $sdkInclude"
+    }
+    $forced = '/I"' + $SdkRoot + '" /I"' + $sdkInclude + '" /I"' + $AtlInclude + '" /I"' + $WtlInclude + '"'
     if ([string]::IsNullOrWhiteSpace($env:CL)) {
         $env:CL = $forced
     } else {
