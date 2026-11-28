@@ -44,6 +44,7 @@ $cppFiles = @(
 
 $hFiles = @(
     "stem_mode.h",
+    "stem_karaoke_bridge.h",
     "onnx_stem_engine.h",
     "persistent_stem_cache.h",
     "stem_waveform_provider.h",
