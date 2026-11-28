@@ -1,5 +1,9 @@
 # foo_stem_separator
 
+## Native Karaoke Mixer 2.8.4 test
+
+In foobar2000 Default User Interface, enable View → Layout → Enable Layout Editing Mode, then add **Stem Separator - Karaoke Mixer** to an empty UI element slot. Exit editing mode. A standalone popup is also provided by the SDK UI-element menu. Keep Stem Separator (ONNX) in Active DSPs. The slider uses the existing native Blend gain controls with backing music at 100%; presets are 0/25/100%. No Melisma control bridge, audio engine modifications, seeks or DSP reconfiguration. The existing Original mode remains available through Foobar's context menu. 100% vocals here means full separated blend, not bit-identical Original. Validate continuous playback with cached and uncached tracks, keyboard/mouse, light/dark themes, DPI and both architectures before merging. Stable 2.8.2 is unchanged.
+
 Native foobar2000 v2 component for live two-stem vocal / instrumental separation, packaged universally for Win32 and x64.
 
 ## Current stable: 2.8.2

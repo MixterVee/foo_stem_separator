@@ -34,6 +34,7 @@ $projectPath = $sampleProject.FullName
 $cppFiles = @(
     "foo_stem_separator.cpp",
     "stem_mode.cpp",
+    "stem_karaoke_mixer.cpp",
     "onnx_stem_engine.cpp",
     "persistent_stem_cache.cpp",
     "stem_dsp.cpp",
