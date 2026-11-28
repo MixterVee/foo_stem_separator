@@ -1,0 +1,150 @@
+name: Test Stem Separator 2.8.3 Melisma Karaoke Bridge
+
+on:
+  pull_request:
+    paths:
+      - 'stem_karaoke_bridge.*'
+      - 'stem_dsp.cpp'
+      - 'stem_mode.*'
+      - 'foo_stem_separator.cpp'
+      - 'build-ci-v12-impl.ps1'
+      - '.github/workflows/karaoke-melisma-test.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  karaoke-component:
+    runs-on: windows-2022
+    timeout-minutes: 35
+    steps:
+      - name: Check out karaoke test sources
+        uses: actions/checkout@v4
+
+      - name: Set up VS2022 and MSBuild
+        uses: microsoft/setup-msbuild@v2
+        with:
+          vs-version: '[17.0,18.0)'
+
+      - name: Locate VS2022 and install ATL
+        shell: pwsh
+        run: |
+          $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+          $vsPath = & $vswhere -version "[17.0,18.0)" -products * -property installationPath
+          if (-not $vsPath) { throw "VS2022 not found" }
+          "VS2022_PATH=$vsPath" >> $env:GITHUB_ENV
+          $atl = Get-ChildItem "$vsPath\VC\Tools\MSVC" -Filter atlbase.h -Recurse |
+            Select-Object -First 1
+          if (-not $atl) {
+            $installer = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\setup.exe"
+            $p = Start-Process $installer -ArgumentList @(
+              "modify", "--installPath", "`"$vsPath`"",
+              "--add", "Microsoft.VisualStudio.Component.VC.ATL",
+              "--quiet", "--norestart") -Wait -PassThru
+            if ($p.ExitCode -ne 0 -and $p.ExitCode -ne 3010) {
+              throw "ATL setup exit $($p.ExitCode)"
+            }
+            $atl = Get-ChildItem "$vsPath\VC\Tools\MSVC" -Filter atlbase.h -Recurse |
+              Select-Object -First 1
+          }
+          if (-not $atl) { throw "ATL include missing" }
+          "ATL_INCLUDE=$($atl.Directory.FullName)" >> $env:GITHUB_ENV
+
+      - name: Install NuGet and WTL
+        uses: nuget/setup-nuget@v2
+
+      - name: Find WTL
+        shell: pwsh
+        run: |
+          nuget install wtl -Version 10.0.10320 -OutputDirectory "$env:RUNNER_TEMP\packages" -NonInteractive
+          $h = Get-ChildItem "$env:RUNNER_TEMP\packages" -Filter atlapp.h -Recurse |
+            Select-Object -First 1
+          if (-not $h) { throw "WTL include missing" }
+          "WTL_INCLUDE=$($h.Directory.FullName)" >> $env:GITHUB_ENV
+
+      - name: Download matching x64 and Win32 foobar SDKs
+        shell: pwsh
+        run: |
+          git clone --depth 1 https://github.com/reupen/foobar2000-sdk-unmodified.git "$env:RUNNER_TEMP\fb-sdk-x64"
+          if ($LASTEXITCODE -ne 0) { throw "x64 SDK download failed" }
+          git clone --depth 1 https://github.com/reupen/foobar2000-sdk-unmodified.git "$env:RUNNER_TEMP\fb-sdk-x86"
+          if ($LASTEXITCODE -ne 0) { throw "x86 SDK download failed" }
+
+      - name: Compile Melisma karaoke Stem Separator x64
+        shell: pwsh
+        run: |
+          .\build-ci-v12.ps1 `
+            -SdkRoot "$env:RUNNER_TEMP\fb-sdk-x64" `
+            -RepoRoot "$env:GITHUB_WORKSPACE" `
+            -WtlInclude "$env:WTL_INCLUDE" `
+            -AtlInclude "$env:ATL_INCLUDE" `
+            -Platform x64
+          if ($LASTEXITCODE -ne 0 -or !(Test-Path dist/foo_stem_separator.dll)) {
+            throw "x64 Stem Separator DLL build failed"
+          }
+          New-Item -ItemType Directory -Force arch/x64 | Out-Null
+          Copy-Item dist/foo_stem_separator.dll arch/x64/foo_stem_separator.dll
+
+      - name: Compile Melisma karaoke Stem Separator Win32
+        shell: pwsh
+        run: |
+          .\build-ci-v12.ps1 `
+            -SdkRoot "$env:RUNNER_TEMP\fb-sdk-x86" `
+            -RepoRoot "$env:GITHUB_WORKSPACE" `
+            -WtlInclude "$env:WTL_INCLUDE" `
+            -AtlInclude "$env:ATL_INCLUDE" `
+            -Platform Win32
+          if ($LASTEXITCODE -ne 0 -or !(Test-Path dist/foo_stem_separator.dll)) {
+            throw "Win32 Stem Separator DLL build failed"
+          }
+          New-Item -ItemType Directory -Force arch/x86 | Out-Null
+          Copy-Item dist/foo_stem_separator.dll arch/x86/foo_stem_separator.dll
+
+      - name: Overlay only native DLLs on stable v2.8.2 runtime/models
+        shell: pwsh
+        run: |
+          $url = "https://github.com/MixterVee/foo_stem_separator/releases/download/v2.8.2/Stem-Separator-2.8.2-Universal-x86-x64.fb2k-component"
+          Invoke-WebRequest $url -OutFile "$env:RUNNER_TEMP\stable.fb2k-component"
+          New-Item -ItemType Directory -Force package | Out-Null
+          7z x "$env:RUNNER_TEMP\stable.fb2k-component" "-opackage" -y
+          if ($LASTEXITCODE -ne 0) { throw "Stable package extraction failed" }
+          Copy-Item arch/x86/foo_stem_separator.dll package/foo_stem_separator.dll -Force
+          Copy-Item arch/x64/foo_stem_separator.dll package/x64/foo_stem_separator.dll -Force
+          Set-Content package/KARAOKE-TEST.txt @(
+            "Stem Separator 2.8.3 Melisma Karaoke test component",
+            "Stable v2.8.2 Spleeter models/ONNX runtimes, only plugin DLLs changed",
+            "Pair with Melisma Windows Karaoke Control test build.",
+            "Activate Stem Separator (ONNX) in Foobar Playback > DSP Manager.",
+            "Keep your official 2.8.2 universal component for rollback."
+          )
+          $zipPath = "$env:GITHUB_WORKSPACE\foo_stem_separator-karaoke.fb2k-component"
+          Add-Type -AssemblyName System.IO.Compression
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          $stream = [System.IO.File]::Open(
+            $zipPath, [System.IO.FileMode]::Create,
+            [System.IO.FileAccess]::ReadWrite, [System.IO.FileShare]::None)
+          try {
+            $zip = [System.IO.Compression.ZipArchive]::new(
+              $stream, [System.IO.Compression.ZipArchiveMode]::Create, $false)
+            try {
+              $root = (Resolve-Path package).Path
+              Get-ChildItem package -File -Recurse | Sort-Object FullName | ForEach-Object {
+                $entry = $_.FullName.Substring($root.Length).TrimStart([char]92,[char]47)
+                $entry = $entry.Replace([char]92,[char]47)
+                [System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile(
+                  $zip, $_.FullName, $entry,
+                  [System.IO.Compression.CompressionLevel]::Optimal) | Out-Null
+              }
+            } finally { $zip.Dispose() }
+          } finally { $stream.Dispose() }
+          7z l $zipPath
+          if ($LASTEXITCODE -ne 0) { throw "Bad component archive" }
+
+      - name: Upload test-only universal component
+        uses: actions/upload-artifact@v4
+        with:
+          name: Stem-Separator-v2.8.3-Karaoke-Test-Universal
+          path: foo_stem_separator-karaoke.fb2k-component
+          if-no-files-found: error
+          retention-days: 30

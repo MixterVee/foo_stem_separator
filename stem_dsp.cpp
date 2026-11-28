@@ -32,6 +32,7 @@
 
 #include "onnx_stem_engine.h"
 #include "stem_mode.h"
+#include "stem_karaoke_bridge.h"
 #include "stem_transport_service.h"
 #include "stem_processing_status_service.h"
 #include "persistent_stem_cache.h"
@@ -2849,6 +2850,10 @@ public:
 
             return false;
         }
+
+        // A single relaxed atomic timestamp lets Melisma tell whether
+        // Stem Separator is truly in Foobar's active DSP chain. Zero I/O.
+        stemkaraoke::mark_dsp_active();
 
         const unsigned channels =
             chunk->get_channels();
