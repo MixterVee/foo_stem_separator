@@ -1,4 +1,9 @@
-#include <helpers/foobar2000+atl.h>
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include "../helpers/foobar2000+atl.h"
+#include "../helpers/BumpableElem.h"
+#include <stdexcept>
 #include <commctrl.h>
 #include <algorithm>
 #include <string>
