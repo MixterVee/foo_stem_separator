@@ -32,6 +32,7 @@
 
 #include "onnx_stem_engine.h"
 #include "stem_mode.h"
+#include "stem_karaoke_bridge.h"
 #include "stem_transport_service.h"
 #include "stem_processing_status_service.h"
 #include "persistent_stem_cache.h"
