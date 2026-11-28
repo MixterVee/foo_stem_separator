@@ -56,7 +56,8 @@ public:
         MESSAGE_HANDLER(WM_CREATE, on_create)
         MESSAGE_HANDLER(WM_DESTROY, on_destroy)
         MESSAGE_HANDLER(WM_SIZE, on_size)
-        MESSAGE_HANDLER(WM_DPICHANGED_AFTERPARENT, on_dpi)
+        // WM_DPICHANGED_AFTERPARENT (0x02E3) is gated by the SDK target macros.
+        MESSAGE_HANDLER(0x02E3, on_dpi)
         MESSAGE_HANDLER(WM_HSCROLL, on_scroll)
         MESSAGE_HANDLER(WM_COMMAND, on_command)
         MESSAGE_HANDLER(WM_TIMER, on_timer)
